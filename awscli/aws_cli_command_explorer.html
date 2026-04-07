@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AWS CLI Command Explorer</title>
+  <style>
+    :root {
+      --bg: #f6f8fb;
+      --card: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --brand: #2563eb;
+      --border: #d1d5db;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    .container {
+      max-width: 980px;
+      margin: 24px auto;
+      padding: 20px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 20px;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04);
+    }
+    h1 {
+      margin: 0 0 8px;
+      font-size: 24px;
+    }
+    .subtitle {
+      margin: 0 0 20px;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    label {
+      font-weight: bold;
+      font-size: 14px;
+    }
+    select {
+      width: 100%;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      font-size: 14px;
+      background: #fff;
+    }
+    select[multiple] {
+      min-height: 180px;
+    }
+    .panel {
+      background: #0f172a;
+      color: #e5e7eb;
+      border-radius: 8px;
+      padding: 14px;
+      margin-bottom: 14px;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+      font-family: Consolas, monospace;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+    .examples {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 14px;
+      background: #fafafa;
+    }
+    .examples h3 {
+      margin: 0 0 10px;
+      font-size: 16px;
+    }
+    .example-item {
+      margin-bottom: 12px;
+    }
+    .example-title {
+      font-weight: bold;
+      margin-bottom: 4px;
+    }
+    .note {
+      margin-top: 12px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+    @media (max-width: 900px) {
+      .grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card">
+      <h1>AWS CLI Command Explorer</h1>
+      <p class="subtitle">
+        Select Service → Action → Options (multi-select) to generate command syntax and examples.
+      </p>
+
+      <div class="grid">
+        <div class="field">
+          <label for="serviceSelect">1) AWS Service</label>
+          <select id="serviceSelect">
+            <option value="">-- Select Service --</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="actionSelect">2) Service Action</label>
+          <select id="actionSelect" disabled>
+            <option value="">-- Select Action --</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="optionSelect">3) Options (Multi-select)</label>
+          <select id="optionSelect" multiple disabled></select>
+        </div>
+      </div>
+
+      <h3>Generated Syntax</h3>
+      <div id="syntaxPanel" class="panel">aws &lt;service&gt; &lt;action&gt; [options]</div>
+
+      <div class="examples">
+        <h3>Examples</h3>
+        <div id="examplesContainer">Select a service and action to view examples.</div>
+      </div>
+
+      <p class="note">
+        Tip: Hold Ctrl (Windows) or Cmd (Mac) to select multiple options.
+      </p>
+    </div>
+  </div>
+
+  <script>
+    // Register your generated service files here.
+    // Each file must set: window.awsCliDataChunk = { "<service>": { label, actions } };
+    const serviceFileMap = {
+      lambda: "aws_lambda_data.js",
+      sns: "aws_sns_data.js",
+      iam: "aws_iam_data.js",
+      // ec2: "aws_ec2_data.js",
+      // s3: "aws_s3_data.js"
+    };
+
+    // Loaded data cache for all services.
+    const awsCliData = {};
+
+    const serviceSelect = document.getElementById("serviceSelect");
+    const actionSelect = document.getElementById("actionSelect");
+    const optionSelect = document.getElementById("optionSelect");
+    const syntaxPanel = document.getElementById("syntaxPanel");
+    const examplesContainer = document.getElementById("examplesContainer");
+
+    function createOption(value, label) {
+      const opt = document.createElement("option");
+      opt.value = value;
+      opt.textContent = label || value;
+      return opt;
+    }
+
+    function resetActions() {
+      actionSelect.innerHTML = "";
+      actionSelect.appendChild(createOption("", "-- Select Action --"));
+      actionSelect.disabled = true;
+      resetOptions();
+    }
+
+    function resetOptions() {
+      optionSelect.innerHTML = "";
+      optionSelect.disabled = true;
+      syntaxPanel.textContent = "aws <service> <action> [options]";
+      examplesContainer.textContent = "Select a service and action to view examples.";
+    }
+
+    function updateSyntax() {
+      const service = serviceSelect.value;
+      const action = actionSelect.value;
+      const selectedOptions = Array.from(optionSelect.selectedOptions).map(o => o.value + " <value>");
+
+      if (!service || !action) {
+        syntaxPanel.textContent = "aws <service> <action> [options]";
+        return;
+      }
+
+      const base = `aws ${service} ${action}`;
+      syntaxPanel.textContent = selectedOptions.length
+        ? `${base} ${selectedOptions.join(" ")}`
+        : `${base} [options]`;
+    }
+
+    function updateExamples(service, action) {
+      const actionData = awsCliData[service].actions[action];
+      const examples = actionData.examples || [];
+
+      if (!examples.length) {
+        examplesContainer.textContent = "No examples found for this action.";
+        return;
+      }
+
+      examplesContainer.innerHTML = "";
+      examples.forEach((cmd, index) => {
+        const wrapper = document.createElement("div");
+        wrapper.className = "example-item";
+
+        const title = document.createElement("div");
+        title.className = "example-title";
+        title.textContent = `Example ${index + 1}`;
+
+        const pre = document.createElement("pre");
+        pre.className = "panel";
+        pre.style.margin = "0";
+        pre.textContent = cmd;
+
+        wrapper.appendChild(title);
+        wrapper.appendChild(pre);
+        examplesContainer.appendChild(wrapper);
+      });
+    }
+
+    function loadServices() {
+      Object.entries(serviceFileMap).forEach(([key]) => {
+        serviceSelect.appendChild(createOption(key, key.toUpperCase()));
+      });
+    }
+
+    function loadServiceScript(service) {
+      if (awsCliData[service]) return Promise.resolve();
+      const scriptFile = serviceFileMap[service];
+      if (!scriptFile) {
+        return Promise.reject(new Error(`No script configured for service: ${service}`));
+      }
+
+      return new Promise((resolve, reject) => {
+        delete window.awsCliDataChunk;
+
+        const script = document.createElement("script");
+        script.src = scriptFile + "?t=" + Date.now();
+        script.async = true;
+
+        script.onload = () => {
+          const chunk = window.awsCliDataChunk || {};
+          if (!chunk[service]) {
+            reject(new Error(`File ${scriptFile} does not contain '${service}' data.`));
+            return;
+          }
+
+          awsCliData[service] = chunk[service];
+          const serviceOption = serviceSelect.querySelector(`option[value="${service}"]`);
+          if (serviceOption && awsCliData[service].label) {
+            serviceOption.textContent = awsCliData[service].label;
+          }
+          resolve();
+        };
+
+        script.onerror = () => {
+          reject(new Error(`Failed to load file: ${scriptFile}`));
+        };
+
+        document.body.appendChild(script);
+      });
+    }
+
+    serviceSelect.addEventListener("change", async () => {
+      const service = serviceSelect.value;
+      resetActions();
+      if (!service) return;
+
+      try {
+        await loadServiceScript(service);
+      } catch (err) {
+        examplesContainer.textContent = err.message;
+        return;
+      }
+
+      const actions = Object.keys(awsCliData[service].actions);
+      actions.forEach(action => actionSelect.appendChild(createOption(action, action)));
+      actionSelect.disabled = false;
+      updateSyntax();
+    });
+
+    actionSelect.addEventListener("change", () => {
+      const service = serviceSelect.value;
+      const action = actionSelect.value;
+
+      optionSelect.innerHTML = "";
+      optionSelect.disabled = true;
+
+      if (!service || !action) {
+        updateSyntax();
+        examplesContainer.textContent = "Select a service and action to view examples.";
+        return;
+      }
+
+      const options = awsCliData[service].actions[action].options || [];
+      options.forEach(opt => optionSelect.appendChild(createOption(opt, opt)));
+      optionSelect.disabled = false;
+
+      updateSyntax();
+      updateExamples(service, action);
+    });
+
+    optionSelect.addEventListener("change", updateSyntax);
+
+    loadServices();
+  </script>
+</body>
+</html>
