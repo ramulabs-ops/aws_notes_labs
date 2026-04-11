@@ -53,10 +53,11 @@ def main(video_path, fname):
     audio_path = extract_audio(video_path, audio_path=f"{fname}_audio.wav")
 
     print("🧠 Loading Whisper model...")
-    model = whisper.load_model("base")  # options: tiny, base, small, medium, large
+    # model = whisper.load_model("base")  # options: tiny, base, small, medium, large
+    model = whisper.load_model("base", download_root="C:/whisper_models")
 
     print("📝 Transcribing...")
-    result = model.transcribe(audio_path)
+    result = model.transcribe(audio_path, fp16=False)
 
     # Save plain text
     with open(f"{fname}_transcript.txt", "w", encoding="utf-8") as f:
