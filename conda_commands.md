@@ -19,5 +19,10 @@ conda install -c conda-forge jupyter
 
 conda install -c conda-forge awscli boto3 beautifulsoup4 faker fastapi gradio jupyter jupyterlab  pydantic seaborn streamlit yt-dlp \
 ffmpeg numpy ollama pandas matplotlib mysql-connector-python
+
+conda install -c conda-forge awscli-local aws-lambda-powertools
+conda install pytorch torchvision torchaudio cpuonly -c pytorch -y
+conda install -c conda-forge openai-whisper
+
 ```
 
